@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Doorzo 搜尋工具</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f1117;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+
+    header {
+      padding: 20px 32px;
+      border-bottom: 1px solid #222;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 18px; font-weight: 600; color: #fff; }
+    header span { font-size: 13px; color: #666; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 28px 24px; }
+
+    /* Search form */
+    .search-card {
+      background: #1a1d27;
+      border: 1px solid #2a2d3a;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .form-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 180px; }
+    .form-group.narrow { flex: 0 0 120px; }
+    label { font-size: 12px; color: #888; font-weight: 500; letter-spacing: 0.04em; }
+    input[type="text"], input[type="number"] {
+      background: #0f1117;
+      border: 1px solid #2a2d3a;
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-size: 14px;
+      color: #e0e0e0;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: #5865f2; }
+    input::placeholder { color: #555; }
+
+    button#searchBtn {
+      padding: 9px 24px;
+      background: #5865f2;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    button#searchBtn:hover:not(:disabled) { background: #4752c4; }
+    button#searchBtn:disabled { background: #2a2d3a; color: #555; cursor: not-allowed; }
+
+    /* Keywords status */
+    .keywords-section { margin-bottom: 20px; }
+    .keywords-label { font-size: 12px; color: #666; margin-bottom: 8px; }
+    .keyword-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      border: 1px solid #2a2d3a;
+      background: #1a1d27;
+      color: #aaa;
+    }
+    .chip.searching { border-color: #5865f2; color: #7c86f5; background: #1e2140; }
+    .chip.done     { border-color: #3d7a5f; color: #4ade80; background: #1a2e27; }
+    .chip.error    { border-color: #7a3d3d; color: #f87171; background: #2e1a1a; }
+    .chip .dot {
+      width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+      animation: none;
+    }
+    .chip.searching .dot { animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* Filter panel */
+    .filter-panel {
+      background: #1a1d27;
+      border: 1px solid #2a2d3a;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .filter-group { display: flex; flex-direction: column; gap: 7px; }
+    .filter-label { font-size: 11px; color: #555; font-weight: 600; letter-spacing: 0.05em; }
+    .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 4px;
+      font-size: 11px; font-weight: 600;
+      cursor: pointer; user-select: none;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .filter-badge:hover { transform: scale(1.05); }
+    .filter-badge.off { opacity: 0.25; }
+    .filter-badge .cnt { font-weight: 400; opacity: 0.75; }
+    .filter-price-row { display: flex; align-items: center; gap: 8px; }
+    .filter-price-row input {
+      width: 90px; padding: 5px 8px; font-size: 12px;
+      background: #0f1117; border: 1px solid #2a2d3a;
+      border-radius: 6px; color: #e0e0e0; outline: none;
+    }
+    .filter-price-row input:focus { border-color: #5865f2; }
+    .filter-price-row span { color: #555; font-size: 12px; }
+    .filter-sep { width: 1px; background: #2a2d3a; align-self: stretch; margin: 0 2px; }
+    .clear-btn {
+      padding: 4px 12px; border: 1px solid #2a2d3a; border-radius: 6px;
+      background: none; color: #666; font-size: 12px; cursor: pointer;
+      align-self: flex-end; transition: color 0.15s, border-color 0.15s;
+    }
+    .clear-btn:hover { color: #aaa; border-color: #555; }
+
+    /* Stats bar */
+    .stats-bar {
+      display: flex; gap: 20px; align-items: center;
+      margin-bottom: 16px; font-size: 13px; color: #666;
+      min-height: 24px;
+    }
+    .stats-bar strong { color: #e0e0e0; }
+    .stats-bar .filtered-note { color: #5865f2; font-size: 12px; }
+
+    /* Results table */
+    .table-wrapper { overflow-x: auto; border-radius: 10px; border: 1px solid #2a2d3a; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead tr { background: #1a1d27; }
+    th {
+      padding: 11px 14px; text-align: left; font-size: 11px; font-weight: 600;
+      color: #666; letter-spacing: 0.06em; text-transform: uppercase;
+      border-bottom: 1px solid #2a2d3a;
+      cursor: pointer; user-select: none;
+      white-space: nowrap;
+    }
+    th:hover { color: #aaa; }
+    th.sorted-asc::after  { content: " ↑"; color: #5865f2; }
+    th.sorted-desc::after { content: " ↓"; color: #5865f2; }
+
+    td { padding: 10px 14px; border-bottom: 1px solid #18191f; vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #1a1d27; }
+
+    .thumb {
+      width: 52px; height: 52px; object-fit: cover;
+      border-radius: 6px; border: 1px solid #2a2d3a;
+      background: #1a1d27;
+    }
+    .thumb-placeholder {
+      width: 52px; height: 52px; border-radius: 6px;
+      border: 1px solid #2a2d3a; background: #1a1d27;
+      display: flex; align-items: center; justify-content: center;
+      color: #333; font-size: 18px;
+    }
+
+    .item-name { max-width: 380px; }
+    .item-name a {
+      color: #c9d1d9; text-decoration: none;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .item-name a:hover { color: #7c86f5; text-decoration: underline; }
+    .item-name-orig {
+      font-size: 11px; color: #555; margin-top: 3px;
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+
+    .price { font-size: 12px; color: #888; white-space: nowrap; }
+    .price-twd { font-size: 15px; font-weight: 700; color: #ffd700; white-space: nowrap; margin-bottom: 2px; }
+
+    /* Source badges */
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 4px;
+      font-size: 11px; font-weight: 600; white-space: nowrap;
+    }
+    .badge-mercari    { background: #ff333320; color: #ff7575; border: 1px solid #ff333340; }
+    .badge-yahoo      { background: #ff450020; color: #ff8c5a; border: 1px solid #ff450040; }
+    .badge-rakuma     { background: #00b5b520; color: #4dd9d9; border: 1px solid #00b5b540; }
+    .badge-rakuten    { background: #bf000020; color: #ff6b6b; border: 1px solid #bf000040; }
+    .badge-paypay     { background: #ff003320; color: #ff6680; border: 1px solid #ff003340; }
+    .badge-surugaya   { background: #00640020; color: #4dbb4d; border: 1px solid #00640040; }
+    .badge-amazon     { background: #ff990020; color: #ffbb55; border: 1px solid #ff990040; }
+    .badge-amiami     { background: #0066cc20; color: #5599ff; border: 1px solid #0066cc40; }
+    .badge-lashinbang { background: #8b000020; color: #cc5555; border: 1px solid #8b000040; }
+    .badge-default    { background: #33333320; color: #aaa;     border: 1px solid #33333340; }
+
+    .condition { font-size: 11px; color: #888; }
+    .condition.new     { color: #4ade80; }
+    .condition.auction { color: #facc15; }
+
+    .kw-tag { font-size: 11px; color: #666; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Status messages */
+    .status-msg {
+      text-align: center; padding: 48px 24px; color: #555; font-size: 14px;
+    }
+    .status-msg.error { color: #f87171; }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block; width: 14px; height: 14px;
+      border: 2px solid #2a2d3a; border-top-color: #5865f2;
+      border-radius: 50%; animation: spin 0.6s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Doorzo 搜尋工具</h1>
+  <span>自動擴展關鍵字 · 價格由低到高 · 過濾周邊</span>
+</header>
+
+<div class="container">
+  <!-- Search form -->
+  <div class="search-card">
+    <div class="form-row">
+      <div class="form-group">
+        <label>關鍵字</label>
+        <input type="text" id="keyword" placeholder="例：鉄人28号 プラモデル" />
+      </div>
+      <div class="form-group narrow">
+        <label>最低價格 (¥)</label>
+        <input type="number" id="minPrice" value="500" min="0" step="100" />
+      </div>
+      <div class="form-group narrow">
+        <label>每關鍵字頁數</label>
+        <input type="number" id="maxPages" value="2" min="1" max="5" />
+      </div>
+      <button id="searchBtn" onclick="startSearch()">搜尋</button>
+    </div>
+  </div>
+
+  <!-- Keywords status -->
+  <div class="keywords-section" id="keywordsSection" style="display:none">
+    <div class="keywords-label">搜尋中的關鍵字</div>
+    <div class="keyword-chips" id="keywordChips"></div>
+  </div>
+
+  <!-- Filter panel -->
+  <div class="filter-panel" id="filterPanel" style="display:none">
+    <div class="filter-group">
+      <div class="filter-label">平台</div>
+      <div class="filter-chips" id="filterSources"></div>
+    </div>
+    <div class="filter-sep"></div>
+    <div class="filter-group">
+      <div class="filter-label">狀態</div>
+      <div class="filter-chips" id="filterConditions"></div>
+    </div>
+    <div class="filter-sep"></div>
+    <div class="filter-group">
+      <div class="filter-label">台幣價格區間</div>
+      <div class="filter-price-row">
+        <input type="number" id="fMinTwd" placeholder="最低" min="0" step="100" oninput="applyFilters()">
+        <span>—</span>
+        <input type="number" id="fMaxTwd" placeholder="最高" min="0" step="100" oninput="applyFilters()">
+      </div>
+    </div>
+    <div class="filter-sep"></div>
+    <div class="filter-group">
+      <div class="filter-label">來源關鍵字</div>
+      <div class="filter-chips" id="filterKeywords"></div>
+    </div>
+    <button class="clear-btn" onclick="clearFilters()">清除全部</button>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar" id="statsBar" style="display:none"></div>
+
+  <!-- Table -->
+  <div id="tableArea"></div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────
+  let allItems  = [];
+  let sortCol   = 'price';
+  let sortDir   = 'asc';
+  let jpyTwdRate = 0;
+
+  // Filter state: sets of HIDDEN values (empty = show all)
+  const hiddenSources    = new Set();
+  const hiddenConditions = new Set();
+  const hiddenKeywords   = new Set();
+
+  // ── Helpers ────────────────────────────────────────────
+  const BADGE_CLASS = {
+    'Mercari':       'badge-mercari',
+    'Yahoo Auctions':'badge-yahoo',
+    'Rakuma':        'badge-rakuma',
+    'PayPay':        'badge-paypay',
+    'Surugaya':      'badge-surugaya',
+    'Amazon JP':     'badge-amazon',
+    'AmiAmi':        'badge-amiami',
+    'Lashinbang':    'badge-lashinbang',
+  };
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function fmtPrice(p) { return '¥' + p.toLocaleString(); }
+
+  function badgeHtml(source) {
+    const cls = BADGE_CLASS[source] || 'badge-default';
+    return `<span class="badge ${cls}">${esc(source)}</span>`;
+  }
+  function thumbHtml(url) {
+    if (url) return `<img class="thumb" src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <div class="thumb-placeholder" style="display:none">📦</div>`;
+    return `<div class="thumb-placeholder">📦</div>`;
+  }
+  function conditionHtml(c) {
+    const cls = c === 'New' ? 'new' : c === 'Auction' ? 'auction' : '';
+    return `<span class="condition ${cls}">${esc(c)}</span>`;
+  }
+  function sortItems(items) {
+    return [...items].sort((a, b) => {
+      let va = a[sortCol], vb = b[sortCol];
+      if (typeof va === 'string') va = va.toLowerCase();
+      if (typeof vb === 'string') vb = vb.toLowerCase();
+      if (va < vb) return sortDir === 'asc' ? -1 : 1;
+      if (va > vb) return sortDir === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }
+
+  // ── Filter logic ───────────────────────────────────────
+  function getFilteredItems() {
+    const minTwd = parseFloat(document.getElementById('fMinTwd').value) || null;
+    const maxTwd = parseFloat(document.getElementById('fMaxTwd').value) || null;
+    return allItems.filter(item => {
+      if (hiddenSources.has(item.source))    return false;
+      if (hiddenConditions.has(item.condition)) return false;
+      if (hiddenKeywords.has(item.keyword))  return false;
+      if (minTwd !== null || maxTwd !== null) {
+        const twd = jpyTwdRate ? Math.round(item.price * jpyTwdRate) : item.price;
+        if (minTwd !== null && twd < minTwd) return false;
+        if (maxTwd !== null && twd > maxTwd) return false;
+      }
+      return true;
+    });
+  }
+
+  function applyFilters() { renderTable(); }
+
+  function clearFilters() {
+    hiddenSources.clear();
+    hiddenConditions.clear();
+    hiddenKeywords.clear();
+    document.getElementById('fMinTwd').value = '';
+    document.getElementById('fMaxTwd').value = '';
+    rebuildFilterChips();
+    renderTable();
+  }
+
+  // ── Build / refresh filter chips ──────────────────────
+  function rebuildFilterChips() {
+    // Count per category from allItems
+    const srcCount  = {}, condCount = {}, kwCount = {};
+    allItems.forEach(item => {
+      srcCount[item.source]     = (srcCount[item.source]     || 0) + 1;
+      condCount[item.condition] = (condCount[item.condition] || 0) + 1;
+      kwCount[item.keyword]     = (kwCount[item.keyword]     || 0) + 1;
+    });
+
+    // Source chips (use badge styles)
+    document.getElementById('filterSources').innerHTML =
+      Object.entries(srcCount).sort((a,b) => b[1]-a[1]).map(([src, cnt]) => {
+        const cls = BADGE_CLASS[src] || 'badge-default';
+        const off = hiddenSources.has(src) ? 'off' : '';
+        return `<span class="badge ${cls} filter-badge ${off}"
+                  onclick="toggleFilter('source','${esc(src)}')"
+                  title="${esc(src)}">
+                  ${esc(src)} <span class="cnt">${cnt}</span></span>`;
+      }).join('');
+
+    // Condition chips
+    const COND_STYLE = {
+      'New':     'background:#1a2e27;color:#4ade80;border:1px solid #3d7a5f',
+      'Used':    'background:#1e1e2a;color:#aaa;border:1px solid #3a3a4a',
+      'Auction': 'background:#2a2510;color:#facc15;border:1px solid #6a5f10',
+    };
+    document.getElementById('filterConditions').innerHTML =
+      Object.entries(condCount).sort((a,b) => b[1]-a[1]).map(([cond, cnt]) => {
+        const style = COND_STYLE[cond] || 'background:#1e1e2a;color:#aaa;border:1px solid #3a3a4a';
+        const off = hiddenConditions.has(cond) ? 'off' : '';
+        return `<span class="filter-badge ${off}" style="${style};border-radius:4px"
+                  onclick="toggleFilter('condition','${esc(cond)}')">${esc(cond)}
+                  <span class="cnt">${cnt}</span></span>`;
+      }).join('');
+
+    // Keyword chips
+    document.getElementById('filterKeywords').innerHTML =
+      Object.entries(kwCount).sort((a,b) => b[1]-a[1]).map(([kw, cnt]) => {
+        const off = hiddenKeywords.has(kw) ? 'off' : '';
+        return `<span class="filter-badge ${off}"
+                  style="background:#1e2140;color:#7c86f5;border:1px solid #3a4080;border-radius:4px"
+                  onclick="toggleFilter('keyword','${esc(kw)}')"
+                  title="${esc(kw)}">${esc(kw.length > 14 ? kw.slice(0,13)+'…' : kw)}
+                  <span class="cnt">${cnt}</span></span>`;
+      }).join('');
+  }
+
+  function toggleFilter(type, value) {
+    const map = { source: hiddenSources, condition: hiddenConditions, keyword: hiddenKeywords };
+    const set = map[type];
+    if (set.has(value)) set.delete(value); else set.add(value);
+    rebuildFilterChips();
+    renderTable();
+  }
+
+  // ── Render table ───────────────────────────────────────
+  function renderTable() {
+    const area = document.getElementById('tableArea');
+    if (allItems.length === 0) { area.innerHTML = ''; return; }
+
+    const filtered = getFilteredItems();
+    const sorted   = sortItems(filtered);
+
+    // Update stats filtered note
+    const bar = document.getElementById('statsBar');
+    const note = filtered.length < allItems.length
+      ? ` <span class="filtered-note">（篩選中：顯示 ${filtered.length} / ${allItems.length} 件）</span>`
+      : '';
+    const existing = bar.innerHTML.replace(/<span class="filtered-note">.*?<\/span>/g, '');
+    bar.innerHTML = existing + note;
+
+    if (sorted.length === 0) {
+      area.innerHTML = '<div class="status-msg">目前的篩選條件沒有符合的商品</div>';
+      return;
+    }
+
+    const cols = [
+      { key: null,        label: '' },
+      { key: 'name',      label: '商品名稱' },
+      { key: 'price',     label: '價格' },
+      { key: 'source',    label: '平台' },
+      { key: 'condition', label: '狀態' },
+      { key: 'keyword',   label: '來源關鍵字' },
+    ];
+    const thead = cols.map(c => {
+      if (!c.key) return '<th></th>';
+      const cls = sortCol === c.key ? (sortDir === 'asc' ? 'sorted-asc' : 'sorted-desc') : '';
+      return `<th class="${cls}" onclick="setSort('${c.key}')">${c.label}</th>`;
+    }).join('');
+
+    const tbody = sorted.map(item => `
+      <tr>
+        <td>${thumbHtml(item.image_url)}</td>
+        <td><div class="item-name">
+          <a href="${esc(item.url)}" target="_blank" rel="noopener">${esc(item.name_zh || item.name)}</a>
+          ${item.name_zh ? `<div class="item-name-orig" title="${esc(item.name)}">${esc(item.name)}</div>` : ''}
+        </div></td>
+        <td>
+          ${jpyTwdRate ? `<div class="price-twd">NT$${Math.round(item.price * jpyTwdRate).toLocaleString()}</div>` : `<div class="price-twd">${fmtPrice(item.price)}</div>`}
+          ${jpyTwdRate ? `<div class="price">${fmtPrice(item.price)}</div>` : ''}
+        </td>
+        <td>${badgeHtml(item.source)}</td>
+        <td>${conditionHtml(item.condition)}</td>
+        <td><span class="kw-tag" title="${esc(item.keyword)}">${esc(item.keyword)}</span></td>
+      </tr>`).join('');
+
+    area.innerHTML = `
+      <div class="table-wrapper">
+        <table>
+          <thead><tr>${thead}</tr></thead>
+          <tbody>${tbody}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function setSort(col) {
+    sortDir = sortCol === col ? (sortDir === 'asc' ? 'desc' : 'asc') : 'asc';
+    sortCol = col;
+    renderTable();
+  }
+
+  // ── Stats bar ─────────────────────────────────────────
+  function updateStats(isSearching, total) {
+    const bar = document.getElementById('statsBar');
+    bar.style.display = 'flex';
+    if (isSearching) {
+      bar.innerHTML = `<span class="spinner"></span> 搜尋中... 已找到 <strong>${total}</strong> 件`;
+    } else {
+      bar.innerHTML = `搜尋完成，共找到 <strong>${total}</strong> 件`;
+    }
+  }
+
+  // ── Keyword progress chips ─────────────────────────────
+  const chipState = {};
+  function setChip(kw, state, count) {
+    chipState[kw] = state;
+    const chip = document.getElementById(`chip-${CSS.escape(kw)}`);
+    if (!chip) return;
+    chip.className = `chip ${state}`;
+    let label = `<span class="dot"></span> ${esc(kw)}`;
+    if (state === 'done')  label = `<span class="dot"></span> ${esc(kw)} (${count})`;
+    if (state === 'error') label = `<span class="dot"></span> ${esc(kw)} ✕`;
+    chip.innerHTML = label;
+  }
+
+  // ── Search ─────────────────────────────────────────────
+  function startSearch() {
+    const keyword  = document.getElementById('keyword').value.trim();
+    const minPrice = parseInt(document.getElementById('minPrice').value) || 0;
+    const maxPages = parseInt(document.getElementById('maxPages').value) || 2;
+    if (!keyword) { alert('請輸入關鍵字'); return; }
+
+    // Reset
+    allItems = [];
+    hiddenSources.clear(); hiddenConditions.clear(); hiddenKeywords.clear();
+    document.getElementById('fMinTwd').value = '';
+    document.getElementById('fMaxTwd').value = '';
+    document.getElementById('tableArea').innerHTML = '';
+    document.getElementById('keywordChips').innerHTML = '';
+    document.getElementById('keywordsSection').style.display = 'none';
+    document.getElementById('statsBar').style.display = 'none';
+    document.getElementById('filterPanel').style.display = 'none';
+
+    const btn = document.getElementById('searchBtn');
+    btn.disabled = true; btn.textContent = '搜尋中...';
+
+    const params = new URLSearchParams({ keyword, min_price: minPrice, max_pages: maxPages });
+    const es = new EventSource(`/search?${params}`);
+
+    es.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+
+      if (msg.type === 'keywords') {
+        document.getElementById('keywordsSection').style.display = 'block';
+        document.getElementById('keywordChips').innerHTML = msg.data.map(kw =>
+          `<span class="chip" id="chip-${CSS.escape(kw)}"><span class="dot"></span> ${esc(kw)}</span>`
+        ).join('');
+      }
+
+      if (msg.type === 'rate') {
+        jpyTwdRate = msg.jpy_twd;
+        renderTable();
+      }
+
+      if (msg.type === 'searching') {
+        setChip(msg.keyword, 'searching');
+        updateStats(true, allItems.length);
+      }
+
+      if (msg.type === 'items') {
+        allItems.push(...msg.items);
+        document.getElementById('filterPanel').style.display = 'flex';
+        rebuildFilterChips();
+        renderTable();
+      }
+
+      if (msg.type === 'keyword_done') {
+        setChip(msg.keyword, 'done', msg.count);
+        updateStats(true, allItems.length);
+      }
+
+      if (msg.type === 'error') { setChip(msg.keyword, 'error'); }
+
+      if (msg.type === 'done') {
+        es.close();
+        btn.disabled = false; btn.textContent = '搜尋';
+        updateStats(false, msg.total);
+        if (msg.total === 0) {
+          document.getElementById('tableArea').innerHTML =
+            '<div class="status-msg">沒有找到符合條件的商品，試試調低最低價格或換個關鍵字</div>';
+        }
+      }
+
+      if (msg.type === 'fatal') {
+        es.close();
+        btn.disabled = false; btn.textContent = '搜尋';
+        document.getElementById('tableArea').innerHTML =
+          `<div class="status-msg error">錯誤：${esc(msg.message)}</div>`;
+      }
+    };
+
+    es.onerror = () => {
+      es.close();
+      btn.disabled = false; btn.textContent = '搜尋';
+      if (allItems.length === 0)
+        document.getElementById('tableArea').innerHTML =
+          '<div class="status-msg error">連線中斷，請重試</div>';
+      else updateStats(false, allItems.length);
+    };
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'keyword') startSearch();
+  });
+</script>
+</body>
+</html>
