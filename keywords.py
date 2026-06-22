@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 from pathlib import Path
@@ -7,6 +8,16 @@ from dotenv import load_dotenv
 from google import genai
 
 load_dotenv(Path(__file__).parent / ".env", override=True)
+
+logger = logging.getLogger(__name__)
+
+_MODEL = "gemini-2.0-flash"
+
+
+def _clean_json(raw: str) -> str:
+    """Strip markdown fences and stray backticks from a Gemini response."""
+    raw = re.sub(r"```[a-zA-Z]*\n?", "", raw)
+    return raw.strip().rstrip("`").strip()
 
 
 def translate_names(names: list[str]) -> list[str]:
@@ -27,17 +38,12 @@ Rules:
 Input: {names_json}"""
 
     try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-        )
-        raw = response.text.strip()
-        raw = re.sub(r"```[a-z]*\n?", "", raw).strip().rstrip("`").strip()
-        translated = json.loads(raw)
+        response = client.models.generate_content(model=_MODEL, contents=prompt)
+        translated = json.loads(_clean_json(response.text.strip()))
         if isinstance(translated, list) and len(translated) == len(names):
             return translated
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("translate_names failed: %s", e)
 
     return names
 
@@ -46,6 +52,7 @@ def generate_keywords(main_keyword: str, count: int = 5) -> list[str]:
     """Use Gemini Flash to generate related Japanese auction search keywords."""
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
+        logger.warning("GEMINI_API_KEY not set — skipping keyword expansion")
         return [main_keyword]
 
     client = genai.Client(api_key=api_key)
@@ -64,13 +71,8 @@ Return ONLY a valid JSON array of strings with no explanation or markdown.
 Example: ["variant1", "variant2", "variant3"]"""
 
     try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=prompt,
-        )
-        raw = response.text.strip()
-        raw = re.sub(r"```[a-z]*\n?", "", raw).strip().rstrip("`").strip()
-        variants = json.loads(raw)
+        response = client.models.generate_content(model=_MODEL, contents=prompt)
+        variants = json.loads(_clean_json(response.text.strip()))
         if isinstance(variants, list):
             seen = {main_keyword}
             deduped = [main_keyword]
@@ -79,7 +81,7 @@ Example: ["variant1", "variant2", "variant3"]"""
                     seen.add(kw)
                     deduped.append(kw)
             return deduped[: count + 1]
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("generate_keywords failed: %s", e)
 
     return [main_keyword]
