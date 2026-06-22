@@ -11,7 +11,7 @@ load_dotenv(Path(__file__).parent / ".env", override=True)
 
 logger = logging.getLogger(__name__)
 
-_MODEL = "gemini-2.0-flash"
+_MODEL = "gemini-2.5-flash"
 
 
 def _clean_json(raw: str) -> str:
